@@ -8,4 +8,4 @@ HTML, CSS, JavaScript, Node.js, Express, Gemini API
 1. npm install
 2. .env file mein GEMINI_API_KEY daalo
 3. node --env-file=.env server.js
-4. localhost:3000 khologit add .
+4. localhost:3000 kholo
