@@ -52,7 +52,7 @@ app.post("/ask", async (req, res) => {
       .slice(0, 3);
 
     const result = await generate(
-      `You are a study assistant. Always answer in English. Use the notes first. If the notes contain the answer, start with "📚 From your notes:". If they do not, answer from general knowledge and start with "🌐 From general knowledge:".\n\nNotes:\n${best.map(c => c.text).join("\n\n")}\n\nQuestion: ${req.body.question}\n\nWrite it as a ${req.body.marks}-mark exam answer. For 2 marks use 2-3 lines, for 10 marks explain in detail with points.`
+      `You are a study assistant. Always answer in English, even if the notes are in another language. Use the notes first. If the notes contain the answer, start with "📚 From your notes:". If they do not, answer from general knowledge and start with "🌐 From general knowledge:".\n\nNotes:\n${best.map(c => c.text).join("\n\n")}\n\nQuestion: ${req.body.question}\n\nWrite it as a ${req.body.marks}-mark exam answer. For 2 marks use 2-3 lines, for 10 marks explain in detail with points.`
     );
     res.json({ answer: result.text });
   } catch (err) {
@@ -61,4 +61,5 @@ app.post("/ask", async (req, res) => {
   }
 });
 
-app.listen(3000, () => console.log("http://localhost:3000"));
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`http://localhost:${PORT}`));
