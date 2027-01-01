@@ -1,0 +1,5 @@
+Deadlock tab hota hai jab do ya zyada processes ek dusre ke resource ka wait karte rehte hain.
+
+Deadlock ki 4 conditions hain: mutual exclusion, hold and wait, no preemption aur circular wait.
+
+Paging memory ko barabar size ke tukdon mein baantne ka tareeka hai.
