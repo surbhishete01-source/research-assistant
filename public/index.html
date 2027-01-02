@@ -4,36 +4,38 @@
 <title>AI Study Assistant</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --text:#3b1f36; --accent:#a2557a; --card:#ffffffb3; --field:#fffdfc; --line:#ecd5df;
-          --bg:linear-gradient(160deg,#fdf8f3,#f9e4e8 60%,#ede4f5); }
-  body.dark { --text:#f6e9f1; --accent:#f0a6c4; --card:#ffffff12; --field:#2a1a2b; --line:#5a3a52;
-              --bg:linear-gradient(160deg,#1a0f1c,#2d1530 60%,#1e1630); }
-  body { margin:0; min-height:100vh; font-family:Inter,'Segoe UI',sans-serif; color:var(--text); background:var(--bg); }
+  :root { --text:#3b1f36; --accent:#a2557a; --card:#ffffffb3; --field:#fffdfc; --line:#ecd5df; --bg:linear-gradient(160deg,#fdf8f3,#f9e4e8 60%,#ede4f5); }
+  body.dark { --text:#f6e9f1; --accent:#f0a6c4; --card:#ffffff12; --field:#2a1a2b; --line:#5a3a52; --bg:linear-gradient(160deg,#1a0f1c,#2d1530 60%,#1e1630); }
+  body { margin:0; min-height:100vh; font-family:Inter,sans-serif; color:var(--text); background:var(--bg); }
   main { max-width:680px; margin:0 auto; padding:32px 18px; }
   header { text-align:center; margin-bottom:28px; }
-  .tag { font-size:12px; letter-spacing:4px; text-transform:uppercase; color:var(--accent); }
   h1 { font-family:'Playfair Display',serif; font-size:clamp(34px,7vw,54px); margin:10px 0; }
   h1 i { color:var(--accent); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:24px; padding:24px; margin-bottom:22px; box-shadow:0 20px 45px #6b2d5c1f; }
-  textarea, select { font:inherit; color:var(--text); background:var(--field); border:1px solid var(--line); }
-  textarea { width:100%; box-sizing:border-box; padding:16px; border-radius:16px; resize:vertical; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:24px; padding:24px; margin-bottom:22px; }
+  textarea, select, input { font:inherit; color:var(--text); }
+  textarea, select { background:var(--field); border:1px solid var(--line); }
+  textarea { width:100%; box-sizing:border-box; padding:16px; border-radius:16px; }
   select { padding:12px 20px; border-radius:999px; }
+  input { max-width:100%; margin-top:10px; }
   button { font:inherit; font-weight:600; padding:12px 20px; border:0; border-radius:999px; cursor:pointer; color:white; background:linear-gradient(135deg,#6b2d5c,#b5627f); }
   button:disabled { opacity:.6; }
   .row { display:flex; gap:12px; flex-wrap:wrap; justify-content:space-between; margin-top:14px; }
   #out { white-space:pre-wrap; line-height:1.8; }
-  .small { padding:8px 16px; font-size:14px; }
-  #copyBtn { margin-top:16px; }
-  #history button { display:block; width:100%; text-align:left; margin-top:8px; background:var(--field); color:var(--text); border:1px solid var(--line); }
+  .list { display:block; width:100%; text-align:left; margin-top:8px; background:var(--field); color:var(--text); border:1px solid var(--line); }
 </style>
 
 <main>
-  <div style="text-align:right"><button class="small" onclick="toggleDark()">🌙 / ☀️</button></div>
+  <div style="text-align:right"><button onclick="toggleDark()">🌙 / ☀️</button></div>
   <header>
-    <div class="tag">Your study companion</div>
     <h1>Study <i>smarter</i></h1>
-    <p>Ask a question and get an exam-ready answer.</p>
+    <p>Ask questions or take a quiz from your notes.</p>
   </header>
+
+  <div class="card">
+    <b>📄 Upload your notes (PDF, max 5 MB)</b><br>
+    <input type="file" id="file" accept="application/pdf" onchange="upload()">
+    <p id="status">Using default notes.</p>
+  </div>
 
   <div class="card">
     <textarea id="q" rows="4" placeholder="Type your question and press Enter"></textarea>
@@ -43,91 +45,116 @@
         <option value="10">10 marks · detailed</option>
       </select>
       <button id="btn" onclick="ask()">Get Answer ✨</button>
+      <button id="quizBtn" onclick="quiz()">Quiz me 🧠</button>
     </div>
   </div>
 
   <div class="card">
     <div id="out">Your answer will appear here.</div>
-    <button id="copyBtn" class="small" onclick="copyAnswer()" hidden>Copy 📋</button>
+    <button id="copyBtn" onclick="copyAnswer()" hidden>Copy 📋</button>
   </div>
 
-  <div class="card">
-    <b>Recent questions</b>
-    <div id="history"></div>
-  </div>
+  <div class="card"><b>Recent questions</b><div id="recent"></div></div>
 </main>
 
 <script>
-  let items = [];
+  let docId = null, items = [];
   try {
     items = JSON.parse(localStorage.getItem("history")) || [];
     if (localStorage.getItem("dark") === "yes") document.body.classList.add("dark");
   } catch {}
   showHistory();
 
-  function save(key, value) {
-    try { localStorage.setItem(key, value); } catch {}
-  }
+  function save(key, value) { try { localStorage.setItem(key, value); } catch {} }
+  function toggleDark() { save("dark", document.body.classList.toggle("dark") ? "yes" : "no"); }
 
-  function toggleDark() {
-    const on = document.body.classList.toggle("dark");
-    save("dark", on ? "yes" : "no");
-  }
-
-  // Enter = ask, Shift + Enter = new line
   q.addEventListener("keydown", e => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      if (!btn.disabled) ask();
-    }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!btn.disabled) ask(); }
   });
 
-  function format(text) {
-    return text
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-      .replace(/^#+ (.*)$/gm, "<b>$1</b>");
+  function busy(on) { btn.disabled = quizBtn.disabled = file.disabled = on; }
+  function setStatus(text) { document.getElementById("status").textContent = text; }
+
+  async function post(url, body) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, docId })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.answer);
+    return data;
+  }
+
+  function upload() {
+    const f = file.files[0];
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { setStatus("File is bigger than 5 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      busy(true); setStatus("Reading your PDF... ⏳");
+      try {
+        docId = null;
+        docId = (await post("/upload", { pdf: reader.result.split(",")[1] })).docId;
+        setStatus("✅ Using " + f.name);
+      } catch { setStatus("Upload failed. Using default notes."); }
+      busy(false);
+    };
+    reader.readAsDataURL(f);
   }
 
   function show(answer) {
-    out.innerHTML = format(answer);
+    out.innerHTML = answer.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^#+ (.*)$/gm, "<b>$1</b>");
     copyBtn.hidden = false;
   }
 
+  function button(text, onclick) {
+    const b = document.createElement("button");
+    b.className = "list"; b.textContent = text; b.onclick = onclick;
+    return b;
+  }
+
   function showHistory() {
-    document.getElementById("history").replaceChildren(...items.map(item => {
-      const b = document.createElement("button");
-      b.textContent = item.question;
-      b.onclick = () => { q.value = item.question; show(item.answer); };
-      return b;
-    }));
+    recent.replaceChildren(...items.map(item =>
+      button(item.question, () => { q.value = item.question; show(item.answer); })));
   }
 
   async function ask() {
     const question = q.value.trim();
     if (!question) return;
-    btn.disabled = true;
-    copyBtn.hidden = true;
-    out.textContent = "Thinking...";
+    busy(true); copyBtn.hidden = true; out.textContent = "Thinking...";
     try {
-      const res = await fetch("/ask", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, marks: marks.value })
-      });
-      const answer = (await res.json()).answer;
-      if (res.ok) {
-        show(answer);
-        items = [{ question, answer }, ...items].slice(0, 5);
-        save("history", JSON.stringify(items));
-        showHistory();
-      } else {
-        out.textContent = answer;
-      }
-    } catch {
-      out.textContent = "Could not connect to the server.";
-    }
-    btn.disabled = false;
+      const { answer } = await post("/ask", { question, marks: marks.value });
+      show(answer);
+      items = [{ question, answer }, ...items].slice(0, 5);
+      save("history", JSON.stringify(items));
+      showHistory();
+    } catch (err) { out.textContent = err.message; }
+    busy(false);
+  }
+
+  async function quiz() {
+    busy(true); copyBtn.hidden = true; out.textContent = "Making your quiz...";
+    try {
+      const data = await post("/quiz", {});
+      let score = 0;
+      const result = document.createElement("b");
+      out.replaceChildren(...data.quiz.map((item, n) => {
+        const box = document.createElement("div");
+        box.append(`${n + 1}. ${item.question}`);
+        const options = item.options.map((text, i) => button(text, () => {
+          options.forEach(o => o.disabled = true);
+          if (i === item.answer) score++;
+          else options[i].textContent = "❌ " + text;
+          options[item.answer].textContent = "✅ " + item.options[item.answer];
+          result.textContent = `Score: ${score}/${data.quiz.length}`;
+        }));
+        box.append(...options);
+        return box;
+      }), result);
+    } catch (err) { out.textContent = err.message; }
+    busy(false);
   }
 
   async function copyAnswer() {
